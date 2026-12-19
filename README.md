@@ -8,7 +8,7 @@ internet with playit.gg, or alone against AI bots in the training arena.
 ## Features
 
 - **Free-for-all matches** for 2 to 8 players, 5 to 15 minutes, most kills wins.
-- **8 characters**: Arya, Vinay, Anagh, Abhyudeet, Tan, Smit, Aryan and Rudransh,
+- **8 characters**: All these charecters were based on my friends while i was learning about blender,
   each rendered in 16 aim directions with walk animations.
 - **Player profiles**: pick your own name once (Main menu > Profile). It shows over
   your head, in the kill feed and on the scoreboard, whichever character you play.
