@@ -1,5 +1,5 @@
-# Prefs (autoload): this PC's own settings (music, SFX, blood, fullscreen),
-# saved to user://settings.cfg. Also plays the background music.
+# Prefs (autoload): this PC's own settings (music, SFX, blood, fullscreen)
+# and the player's profile (their own name), saved to user://settings.cfg. Also plays the background music.
 # To change the music, replace assets/music/theme.ogg (keep the name).
 extends Node
 
@@ -11,6 +11,9 @@ var music := 0.6                # 0..1
 var sfx := 1.0                  # 0..1
 var blood := true
 var fullscreen := false
+var player_name := ""           # profile name; "" until the player makes a profile
+
+const NAME_MAX := 16
 
 var _player: AudioStreamPlayer
 
@@ -53,6 +56,7 @@ func save() -> void:
 	c.set_value("audio", "sfx", sfx)
 	c.set_value("video", "blood", blood)
 	c.set_value("video", "fullscreen", fullscreen)
+	c.set_value("profile", "name", player_name)
 	c.save(FILE)
 
 
@@ -64,6 +68,24 @@ func _load() -> void:
 	sfx = clampf(c.get_value("audio", "sfx", sfx), 0.0, 1.0)
 	blood = c.get_value("video", "blood", blood)
 	fullscreen = c.get_value("video", "fullscreen", fullscreen)
+	player_name = clean_name(str(c.get_value("profile", "name", player_name)))
+
+
+func has_profile() -> bool:
+	return player_name != ""
+
+
+## Tidies a typed name: printable characters only, single spaces, at most NAME_MAX long.
+static func clean_name(raw: String) -> String:
+	var out := ""
+	for ch in raw:
+		var code := ch.unicode_at(0)
+		if code < 32 or code == 127:
+			continue
+		if ch == " " and (out == "" or out.ends_with(" ")):
+			continue
+		out += ch
+	return out.strip_edges().left(NAME_MAX).strip_edges()
 
 
 func _set_bus(bus: String, v: float) -> void:

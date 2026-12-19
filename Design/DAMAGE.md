@@ -65,7 +65,7 @@ Every bullet still rolls body / hands-feet / head. The changes below multiply th
 | Cluster Shot | Normal hit, plus a 15 damage blast to everyone else within 60 px. |
 | Frost Rounds | Normal (31). The slow is the bonus. |
 | Incendiary | Normal hit, plus a fire patch: 10 damage per second while standing in it, patch lasts 2 s. |
-| Gravity Well | Normal (31). The pull is the bonus. |
+| Gravity Well | Normal (31). The pull and the slow on the way out are the bonus. |
 | Big Bore | +60% (50 body, 40 hands/feet, 59 head). Fires 20% slower. About 5 hits to kill. |
 | Shock Chain | Normal hit, plus a zap of 40% (12) to an enemy within 75 px. Fires 25% slower. |
 
@@ -79,3 +79,7 @@ Explosions, fire, zaps and vortexes never roll for headshots, and they count tow
 - **Bullet tracers:** every bullet draws a short glowing streak behind it, about 40 to 60 px long, fading toward the tail. The streak follows the bullet through bounces.
 - **Tracer colour = character colour.** Each of the 8 characters has its own colour, and their tracers and muzzle flash use it, so you can tell who is shooting at you.
 - **Maybe later, only if needed:** a small hint of the active ability on the tracer (for example a blue glow at the tip for Frost), kept on top of the character colour.
+
+## Hitbox
+
+Bullets fly at gun height, so a player is hit as a capsule that matches the standing model on screen (feet to head), not just the ground circle. See `HIT_UP` / `HIT_DOWN` in `Game/game/tuning.gd`.

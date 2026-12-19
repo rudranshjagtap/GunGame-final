@@ -6,7 +6,7 @@ Change the number, save, press F5.
 | File | What you can change |
 |---|---|
 | `game/tuning.gd` | **Main gameplay**: HP, speed, dash, fire rate, bullet speed, range, bounces, spread, ammo (mag/reserve), reload time, damage (body/limb/head), aim assist, ammo per kill, heal pack (`HEAL_TO`, `HEAL_BONUS`, `HEAL_PACK_LIFE`), edge-wrap HP cost, respawn time, spawn shield, camera zoom (`VIEW_WIDTH`) |
-| `game/abilities.gd` | **Abilities**: pickup timing (first wave, every N s, how long they stay), how long you hold one, max held, and every ability's numbers (pierce count, splitter angle, seeker turn, shotgun pellets, frost slow, fire damage, gravity pull, big bore damage...) |
+| `game/abilities.gd` | **Abilities**: pickup timing (first wave, every N s, how long they stay), how long you hold one, max held, and every ability's numbers (pierce count, splitter angle, seeker turn, shotgun pellets, frost slow, fire damage, gravity well size and slow, big bore damage...) |
 | `game/game.gd` | Characters (names, colours) and the match lengths you can pick (`MATCH_TIMES`) |
 | `net/net.gd` | LAN port (7777), max players (8), join timeout |
 | `game/car_lights.gd` | Hits to break a car, headlight beam length and width |

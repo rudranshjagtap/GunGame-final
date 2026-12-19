@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alley Arena layout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0f14;--panel:#171a22;--line:#2a2f3b;--ink:#eef0f4;--dim:#9aa1b0;--acc:#ffb020;--bad:#ff4d5e;--ok:#43d17a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Barlow Condensed",system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:14px 18px 8px}
+h1{font:400 clamp(28px,4vw,44px)/1.05 Anton,Impact,sans-serif;margin:0;letter-spacing:.5px}
+header p{margin:0;color:var(--dim);font-size:17px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;padding:0 18px 18px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+#wrap{position:relative;background:#000;border:1px solid var(--line);border-radius:6px;overflow:hidden;touch-action:none;aspect-ratio:1/1;width:min(100%,calc(100vh - 110px));margin-inline:auto}
+#wrap canvas{width:100%;height:100%;display:block;cursor:grab}
+#wrap canvas.drag{cursor:grabbing}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--dim);font-size:18px}
+aside{display:grid;gap:12px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+h2{font:600 19px/1.2 "Barlow Condensed",sans-serif;margin:0 0 8px;color:var(--acc)}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+button{font:600 16px "Barlow Condensed",sans-serif;min-height:44px;padding:0 12px;border-radius:5px;border:1px solid var(--line);background:#222735;color:var(--ink);cursor:pointer}
+button:hover{background:#2c3244}button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.main{background:var(--acc);color:#1a1200;border-color:var(--acc)}
+button:disabled{opacity:.4;cursor:default}
+label.t{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+label.t input{width:20px;height:20px;accent-color:var(--acc)}
+textarea{width:100%;height:110px;font:13px/1.35 ui-monospace,Consolas,monospace;background:#0b0d12;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:8px;resize:vertical}
+#sel{font-size:17px}#sel b{color:var(--acc)}
+.stat{display:flex;gap:16px;font-size:17px}.stat b{font:400 26px Anton,sans-serif;display:block;line-height:1}
+.stat .bad b{color:var(--bad)}.stat .ok b{color:var(--ok)}
+.keys{color:var(--dim);font-size:15px;margin:6px 0 0}
+#msg{color:var(--ok);font-size:15px;min-height:1.2em;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+<h1>Alley Arena layout</h1>
+<p>Drag obstacles to open the map up. Positions shown are the current map (after the 18 Dec layout). Copy the layout when you're done and send it back.</p>
+</header>
+<main>
+<div id="wrap"><canvas id="cv"></canvas><div id="load">Loading map…</div></div>
+<aside>
+<section>
+<h2>Selected</h2>
+<div id="sel">Click an obstacle.</div>
+<div class="row" style="margin-top:8px">
+<button id="rl" title="Rotate left (Q)">⟲ 15°</button><button id="rr" title="Rotate right (E)">⟳ 15°</button>
+<button id="r90" title="Rotate 90° (R)">90°</button><button id="rs" title="Put back where it was">Reset</button>
+</div>
+<p class="keys">Drag to move · Q / E or mouse wheel to rotate · arrows to nudge · Ctrl+Z to undo</p>
+</section>
+<section>
+<h2>Check</h2>
+<div class="stat"><div id="sg"><b>0</b>tight gaps</div><div id="so"><b>0</b>overlaps</div><div id="sm"><b>0</b>moved</div></div>
+<label class="t"><input type="checkbox" id="tg" checked> Show tight gaps (player can't fit)</label>
+<label class="t"><input type="checkbox" id="th" checked> Show box hitboxes</label>
+<label class="t"><input type="checkbox" id="tz" checked> Show portal-edge zones to keep clear</label>
+<div class="row"><button id="un">Undo</button><button id="ra">Reset all</button></div>
+</section>
+<section>
+<h2>Layout</h2>
+<textarea id="out" readonly aria-label="Layout JSON"></textarea>
+<div class="row" style="margin-top:8px"><button class="main" id="cp">Copy layout</button><button id="im">Load pasted layout</button></div>
+<div id="msg"></div>
+</section>
+</aside>
+</main>
+<script>
+{
+const W=1920, R=20, GAP=2*R+6;           // world px, player radius, gap a player needs
+const cv=document.getElementById('cv'), cx=cv.getContext('2d'), $=i=>document.getElementById(i);
+let D, bg, ob=[], sel=-1, hist=[], drag=null, gaps=[], over=new Set();
+const st={show:{g:1,h:1,z:1}};
+
+const rot=(p,a)=>[p[0]*Math.cos(a)-p[1]*Math.sin(a),p[0]*Math.sin(a)+p[1]*Math.cos(a)];
+const poly=o=>o.box.map(p=>{const q=rot(p,o.r*Math.PI/180);return[q[0]+o.x,q[1]+o.y]});
+function segd(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1)));const q=[a[0]+t*dx,a[1]+t*dy];return[Math.hypot(p[0]-q[0],p[1]-q[1]),q]}
+function inside(p,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>p[1])!=(b[1]>p[1])&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+function pdist(A,B){let best=[1e9];for(const[P,Q]of[[A,B],[B,A]])for(const p of P)for(let i=0;i<Q.length;i++){const[d,q]=segd(p,Q[i],Q[(i+1)%Q.length]);if(d<best[0])best=[d,p,q]}return best}
+function hit(A,B){return A.some(p=>inside(p,B))||B.some(p=>inside(p,A))||pdist(A,B)[0]<.5}
+
+function check(){
+  const P=ob.map(poly);gaps=[];over=new Set();
+  for(let i=0;i<P.length;i++){
+    for(let j=i+1;j<P.length;j++){
+      const d=pdist(P[i],P[j]);
+      if(d[0]<GAP){ if(hit(P[i],P[j])){if(ob[i].moved()||ob[j].moved()){over.add(i);over.add(j)}} else gaps.push(d) }
+    }
+    if(P[i].some(p=>p[0]<0||p[1]<0||p[0]>W||p[1]>W))over.add(i);
+  }
+  $('sg').firstChild.textContent=gaps.length;$('sg').className=gaps.length?'bad':'ok';
+  $('so').firstChild.textContent=over.size;$('so').className=over.size?'bad':'ok';
+  $('sm').firstChild.textContent=ob.filter(o=>o.moved()).length;
+}
+
+function out(){
+  const moves=ob.filter(o=>o.moved()).map(o=>({name:o.n,dx:+(o.x-o.x0).toFixed(1),dy:+(o.y-o.y0).toFixed(1),rot:+o.r.toFixed(1)}));
+  $('out').value=JSON.stringify({map:'alley_arena',units:'world px (1920 map), rot in degrees clockwise',moves},null,1);
+  try{localStorage.setItem('alley_layout_v2',JSON.stringify(moves))}catch(e){}
+}
+function apply(moves){
+  for(const o of ob){o.x=o.x0;o.y=o.y0;o.r=0}
+  for(const m of moves||[]){const o=ob.find(o=>o.n===m.name);if(o){o.x=o.x0+(+m.dx||0);o.y=o.y0+(+m.dy||0);o.r=+m.rot||0}}
+}
+const snap=()=>JSON.stringify(ob.map(o=>[o.x,o.y,o.r]));
+function push(){hist.push(snap());if(hist.length>200)hist.shift()}
+function undo(){const s=hist.pop();if(!s)return;JSON.parse(s).forEach((v,i)=>{[ob[i].x,ob[i].y,ob[i].r]=v});changed()}
+function changed(){check();out();draw();info()}
+
+function info(){
+  const o=ob[sel];
+  $('sel').innerHTML=o?`<b></b><br>Moved ${Math.round(Math.hypot(o.x-o.x0,o.y-o.y0))} px · turned ${Math.round(o.r)}°`:'Click an obstacle.';
+  if(o)$('sel').querySelector('b').textContent=o.n.replace(/_/g,' ');
+  for(const b of['rl','rr','r90','rs'])$(b).disabled=!o;
+}
+
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);draw()}
+function draw(){
+  if(!D)return;const s=cv.width/W;cx.setTransform(s,0,0,s,0,0);
+  cx.drawImage(bg,0,0,W,W);
+  if(st.show.z){cx.fillStyle='rgba(67,209,122,.13)';cx.strokeStyle='rgba(67,209,122,.6)';cx.setLineDash([12,10]);cx.lineWidth=3;
+    for(const r of D.zones){cx.fillRect(...r);cx.strokeRect(...r)}cx.setLineDash([])}
+  ob.forEach((o,i)=>{
+    if(o.moved()){cx.strokeStyle='rgba(255,255,255,.25)';cx.setLineDash([6,6]);cx.lineWidth=2;cx.beginPath();o.box.forEach((p,k)=>cx[k?'lineTo':'moveTo'](p[0]+o.x0,p[1]+o.y0));cx.closePath();cx.stroke();cx.setLineDash([])}
+    cx.save();cx.translate(o.x,o.y);cx.rotate(o.r*Math.PI/180);cx.drawImage(o.img,o.ox,o.oy);cx.restore();
+  });
+  ob.forEach((o,i)=>{
+    const P=poly(o);if(!st.show.h&&i!==sel&&!over.has(i))return;
+    cx.beginPath();P.forEach((p,k)=>cx[k?'lineTo':'moveTo'](...p));cx.closePath();
+    cx.lineWidth=i===sel?5:2.5;cx.strokeStyle=over.has(i)?'#ff4d5e':i===sel?'#ffb020':'rgba(120,230,255,.75)';cx.stroke();
+    if(over.has(i)){cx.fillStyle='rgba(255,77,94,.25)';cx.fill()}
+  });
+  if(st.show.g){cx.lineCap='round';for(const[d,p,q]of gaps){cx.strokeStyle='#ff4d5e';cx.lineWidth=9;cx.beginPath();cx.moveTo(...p);cx.lineTo(...q);cx.stroke()}}
+  // player-size reference
+  cx.fillStyle='rgba(255,176,32,.9)';cx.beginPath();cx.arc(60,W-60,R,0,7);cx.fill();cx.fillStyle='#fff';cx.font='600 30px Barlow Condensed';cx.fillText('player size',90,W-50);
+}
+
+function pos(e){const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*W,(e.clientY-r.top)/r.height*W]}
+function pick(p){for(let i=ob.length-1;i>=0;i--)if(inside(p,poly(ob[i])))return i;
+  let b=-1,bd=30;ob.forEach((o,i)=>{const P=poly(o);for(let k=0;k<P.length;k++){const d=segd(p,P[k],P[(k+1)%P.length])[0];if(d<bd){bd=d;b=i}}});return b}
+cv.addEventListener('pointerdown',e=>{const p=pos(e);sel=pick(p);if(sel>=0){push();drag={p,x:ob[sel].x,y:ob[sel].y};cv.setPointerCapture(e.pointerId);cv.classList.add('drag')}draw();info()});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const p=pos(e),o=ob[sel];o.x=drag.x+p[0]-drag.p[0];o.y=drag.y+p[1]-drag.p[1];draw()});
+const end=()=>{if(drag){const o=ob[sel];if(o.x===drag.x&&o.y===drag.y)hist.pop();drag=null;cv.classList.remove('drag');changed()}};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+cv.addEventListener('wheel',e=>{if(sel<0)return;e.preventDefault();turn(e.deltaY>0?5:-5)},{passive:false});
+function turn(a){if(sel<0)return;push();const o=ob[sel];o.r=((o.r+a+180)%360+360)%360-180;changed()}
+$('rl').onclick=()=>turn(-15);$('rr').onclick=()=>turn(15);$('r90').onclick=()=>turn(90);
+$('rs').onclick=()=>{if(sel<0)return;push();const o=ob[sel];o.x=o.x0;o.y=o.y0;o.r=0;changed()};
+$('ra').onclick=()=>{push();apply([]);changed()};$('un').onclick=undo;
+for(const[k,id]of[['g','tg'],['h','th'],['z','tz']])$(id).onchange=e=>{st.show[k]=e.target.checked;draw()};
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='TEXTAREA')return;
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
+  if(sel<0)return;const o=ob[sel],n=e.shiftKey?20:4,mv={ArrowLeft:[-n,0],ArrowRight:[n,0],ArrowUp:[0,-n],ArrowDown:[0,n]}[e.key];
+  if(mv){e.preventDefault();push();o.x+=mv[0];o.y+=mv[1];changed()}
+  else if(e.key==='q'||e.key==='Q')turn(-15);else if(e.key==='e'||e.key==='E')turn(15);else if(e.key==='r'||e.key==='R')turn(90);
+  else if(e.key==='Escape'){sel=-1;draw();info()}
+});
+$('cp').onclick=async()=>{const t=$('out');try{await navigator.clipboard.writeText(t.value);$('msg').textContent='Copied. Paste it in the thread.'}catch(e){t.removeAttribute('readonly');t.select();$('msg').textContent='Selected: press Ctrl+C to copy.';t.setAttribute('readonly','')}};
+$('im').onclick=()=>{const t=$('out');if(t.hasAttribute('readonly')){t.removeAttribute('readonly');t.value='';t.focus();$('msg').textContent='Paste a layout here, then press Load again.';return}
+  try{const j=JSON.parse(t.value);push();apply(j.moves||j);t.setAttribute('readonly','');changed();$('msg').textContent='Layout loaded.'}catch(e){$('msg').textContent='That is not a layout.'}};
+
+const img=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+(async()=>{
+  D=await (await fetch('data.json')).json();
+  bg=await img('bg.jpg');
+  ob=await Promise.all(D.obs.map(async(o,i)=>({n:o.name,box:o.box,x0:o.c[0],y0:o.c[1],x:o.c[0],y:o.c[1],r:0,ox:o.off[0],oy:o.off[1],img:await img('sprites/'+i+'.png'),moved(){return Math.abs(this.x-this.x0)>.5||Math.abs(this.y-this.y0)>.5||Math.abs(this.r)>.05}})));
+  let saved;try{saved=JSON.parse(localStorage.getItem('alley_layout_v2'))}catch(e){}
+  const h=window.claude?.hot;if(h?.data?.moves)saved=h.data.moves;apply(saved);
+  h?.snapshot?.(()=>({moves:JSON.parse($('out').value||'{}').moves||[]}));
+  $('load').remove();new ResizeObserver(size).observe(cv);size();changed();
+})().catch(e=>{$('load').textContent='Could not load the map: '+e.message});
+}
+</script>
+</body>
+</html>

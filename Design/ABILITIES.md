@@ -40,7 +40,7 @@ The numbers are a starting point to tune by playtesting.
 | 10 | Cluster Shot | Bullets explode in a small area when they hit a player or when they die on a wall. |
 | 11 | Frost Rounds | Players who are hit are slowed by 40% for 2 s. |
 | 12 | Incendiary | Bullets leave a short fire patch where they land or hit. |
-| 13 | Gravity Well | Bullets leave a small vortex for 1 s that pulls nearby players and enemy bullets toward it. |
+| 13 | Gravity Well | Bullets leave a small vortex for 1 s. It pulls enemies gently toward its centre and slows them while they walk out, but never enough to stop them running out. Enemy bullets passing through bend toward it. |
 | 14 | Big Bore | Bullets are twice as big and do +60% damage, but fly 25% slower and the gun fires 20% slower. Easier to hit with, easier to dodge. |
 | 15 | Shock Chain | When a bullet hits a player, a zap jumps to another enemy standing within 75 px of them (measured edge to edge) for 40% of the damage. Once per bullet. The gun fires 25% slower while you hold it, so it can't be spammed. |
 
@@ -58,10 +58,10 @@ Think of each ability as a tag on the bullet. They act at different moments, so 
 
 General rules:
 
-1. Bullets made by Splitter keep every other ability the parent had, but they can't split again.
+1. Bullets made by Splitter keep every other ability the parent had, but they can't split again. Only the middle (parent) bullet leaves an area behind (Cluster explosion, fire patch, vortex). The two side bullets just deal their hit damage.
 2. Hit effects (explosion, frost, fire, vortex) trigger when the bullet hits a player and when it finally dies. They don't trigger on a bounce.
 3. Shotgun with a "leave something behind" effect (fire, vortex) leaves one per shot, not one per pellet. Explosions from pellets are smaller.
-4. No self-damage. Your own explosions, fire and vortexes don't hurt or pull you.
+4. No self-damage. Your own explosions, fire and vortexes don't hurt, pull or slow you.
 5. Range: every bullet, including split children and the return trip of a Boomerang, stops after 800 px of total travel. Split children carry on from the distance their parent already travelled.
 6. Safety cap: at most about 40 bullets alive per player, so stacked combos can't lag the game.
 
@@ -95,9 +95,8 @@ General rules:
 - Long Shot: children keep counting from the parent's distance.
 - Twin Barrel: both bullets split.
 - Shotgun Burst: only the middle pellet splits, to keep the bullet count sane.
-- Cluster Shot: the parent explodes at the wall, children explode smaller.
-- Frost / Incendiary: children carry it.
-- Gravity Well: the vortex forms at the split point and the children fly out of it.
+- Cluster Shot / Incendiary / Gravity Well: only the middle bullet leaves the explosion, fire patch or vortex. The side bullets don't.
+- Frost: children carry it.
 
 **Phantom Rounds +**
 - Boomerang: comes back through walls.
@@ -127,7 +126,7 @@ General rules:
 - Cluster Shot: bigger explosion the further it flew.
 - Frost: longer slow the further it flew.
 - Incendiary: bigger fire patch the further it flew.
-- Gravity Well: stronger pull the further it flew.
+- Gravity Well: bigger vortex the further it flew.
 
 **Twin Barrel +**
 - Shotgun Burst: the two would be too strong as 10 pellets. Rule: one wider cone of 7 pellets.
@@ -146,9 +145,9 @@ General rules:
 
 **Frost Rounds +**
 - Incendiary: both apply. Players are slowed and burning.
-- Gravity Well: slowed players can't escape the pull.
+- Gravity Well: frozen players are slowed twice on the way out, so the pull nearly holds them.
 
-**Incendiary + Gravity Well**: the vortex drags players into the fire.
+**Incendiary + Gravity Well**: the vortex pulls players into the fire and slows their way out.
 
 **Big Bore +**
 - Ricochet: big, slow bank shots. Easy to read, painful to take.

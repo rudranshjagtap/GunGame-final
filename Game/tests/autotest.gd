@@ -14,6 +14,9 @@ func say(s: String) -> void:
 
 func _ready() -> void:
 	say("autotest start")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--name="):   # profile name for this run (not saved)
+			Prefs.player_name = Prefs.clean_name(a.get_slice("=", 1))
 
 
 func _process(delta: float) -> void:
@@ -31,6 +34,18 @@ func _process(delta: float) -> void:
 		return
 	if role == "heal":
 		_heal(sname, scene)
+		return
+	if role == "trainui":
+		if sname == "Menu" and t > 1.0 and _du == 0:
+			_save(scene, "menu"); scene._show_training(); _du = 1
+		elif _du == 1 and t > 1.6:
+			_save(scene, "training_menu"); get_tree().quit(0)
+		return
+	if role.begins_with("duel"):
+		_duel(sname, scene)
+		return
+	if role.begins_with("train"):
+		_train(sname, scene)
 		return
 	if role.begins_with("fq"):
 		_fq(sname, scene)
@@ -134,6 +149,10 @@ func _client(sname: String, scene: Node) -> void:
 		0:
 			if sname == "Menu" and t > 1.5:
 				var code := Net.code_from_ip(Net.get_lan_ip())
+				# -- --join=<address> joins by address instead (e.g. localhost:7777)
+				for a in OS.get_cmdline_user_args():
+					if a.begins_with("--join="):
+						code = a.get_slice("=", 1)
 				var err := Game.join_lobby(code)
 				say("join %s (%s) -> '%s'" % [code, Net.ip_from_code(code), err])
 				step = 1
@@ -303,7 +322,7 @@ var _ab := 0
 var _tests := [[A.RICOCHET], [A.PIERCING], [A.SPLITTER], [A.PHANTOM], [A.BOOMERANG], [A.SEEKER],
 	[A.LONG_SHOT], [A.TWIN], [A.SHOTGUN], [A.CLUSTER], [A.FROST], [A.INCENDIARY], [A.GRAVITY],
 	[A.BIG_BORE], [A.SHOCK], [A.TWIN, A.SHOTGUN], [A.SPLITTER, A.RICOCHET], [A.PHANTOM, A.SEEKER],
-	[A.CLUSTER, A.GRAVITY], [A.SHOTGUN, A.INCENDIARY], [A.RICOCHET, A.PHANTOM]]
+	[A.CLUSTER, A.GRAVITY], [A.SPLITTER, A.GRAVITY], [A.SPLITTER, A.INCENDIARY], [A.SHOTGUN, A.INCENDIARY], [A.RICOCHET, A.PHANTOM]]
 var _ti := 0
 var _hp0 := 0
 func _abil(sname: String, scene: Node) -> void:
@@ -402,7 +421,12 @@ func _ui(sname: String, scene: Node) -> void:
 		_save(scene, "ui_menu"); scene._show_settings(); t = 0.0; _u = 1
 	elif _u == 1 and t > 0.3:
 		_save(scene, "ui_settings"); scene._close_overlay()
-		Game.host_lobby(); _u = 2
+		Prefs.player_name = ""          # no profile yet: Host opens the Profile screen first
+		scene._on_host(); t = 0.0; _u = 10
+	elif _u == 10 and t > 0.3:
+		_save(scene, "ui_profile")
+		scene._name_in.text = "Rudra"
+		scene._save_profile(); _u = 2   # saves, then carries on hosting
 	elif _u == 2 and sname == "Lobby":
 		Game.open_character_select(); _u = 3
 	elif _u == 3 and sname == "Select" and t > 1.5:
@@ -510,3 +534,94 @@ func _heal(sname: String, scene: Node) -> void:
 	elif _h == 7 and t > 7.6:
 		say("pack left alone 7.6 s: packs=%d" % scene.heal_packs.size())
 		get_tree().quit(0)
+
+
+# --train0 / --train1 / --train2: training arena at that difficulty. Our own
+# player just stands there, so its deaths show how hard the bots are; then it
+# checks a replay and the way back to the menu.
+var _tr := 0
+var _tr_log := 0.0
+func _train(sname: String, scene: Node) -> void:
+	var diff := int(role.substr(5, 1)) if role.length() > 5 else 1
+	if _tr == 0 and sname == "Menu" and t > 0.5:
+		Game.start_training(diff, 3, 3); _tr = 1
+	elif _tr == 1 and sname == "Select" and t > 1.0:
+		Game.pick_character(7); Game.lock_in(); Game.start_match(); _tr = 2
+	elif _tr == 2 and sname == "Match" and scene.running:
+		say("match: %d players, bots=%s" % [scene.players.size(),
+			str(scene.players.values().filter(func(p): return p.brain != null).size())])
+		t = 0.0; _tr = 3
+	elif _tr == 3:
+		if t - _tr_log > 5.0:
+			_tr_log = t
+			var parts := []
+			for id in scene.players:
+				var p: Player = scene.players[id]
+				var st: Dictionary = scene.stats[id]
+				parts.append("%s hp=%d k=%d d=%d shots=%d hits=%d at=(%d,%d)" % [p.display_name, p.hp, st.kills,
+					st.deaths, st.shots, st.hits, p.position.x, p.position.y])
+			say(" | ".join(parts))
+		if t > 4.0 and t < 4.1:
+			_save(scene, "training_%d" % diff)
+		if t > 40.0:
+			scene.time_left = 0.0; _tr = 4
+	elif _tr == 4 and sname == "Results":
+		say("results: " + str(Game.last_results.map(func(r): return "%s %d/%d" % [r.name, r.kills, r.deaths])))
+		Game.open_character_select(); _tr = 5
+	elif _tr == 5 and sname == "Select":
+		say("replay select: players=%d" % Game.players.size())
+		Game.pick_character(2); Game.lock_in(); Game.start_match(); _tr = 6
+	elif _tr == 6 and sname == "Match" and scene.running:
+		say("replay match: %d players" % scene.players.size())
+		scene.quit_match(); _tr = 7
+	elif _tr == 7 and sname == "Menu":
+		say("back at menu, offline=%s host=%s" % [Net.offline, Net.is_host()])
+		get_tree().quit(0)
+	if t > 120 and _tr < 4:
+		say("TIMEOUT train step=%d" % _tr); get_tree().quit(1)
+
+
+# --duel0 / 1 / 2: one bot of that difficulty is put 350 px from our player
+# (who stands still) five times; prints how long it takes to kill us.
+var _du := 0
+var _du_times := []
+var _du_t0 := 0.0
+func _duel(sname: String, scene: Node) -> void:
+	var diff := int(role.substr(4, 1))
+	if _du == 0 and sname == "Menu" and t > 0.5:
+		Game.start_training(diff, 1, 10); _du = 1
+	elif _du == 1 and sname == "Select" and t > 1.0:
+		Game.pick_character(7); Game.lock_in(); Game.start_match(); _du = 2
+	elif _du == 2 and sname == "Match" and scene.running and t > 0.5:
+		_du = 3
+		_duel_place(scene)
+	elif _du == 3:
+		if not scene.me.alive:
+			_du_times.append(t - _du_t0)
+			for id in scene.stats:
+				if Game.is_bot(id):
+					say("bot shots=%d hits=%d fps=%d" % [scene.stats[id].shots, scene.stats[id].hits, Engine.get_frames_per_second()])
+			_du = 4
+		elif t - _du_t0 > 20.0:
+			_du_times.append(99.0)
+			_du = 4
+	elif _du == 4 and scene.me.alive and not scene.me.shielded:
+		if _du_times.size() >= 5:
+			say("duel diff=%d kill times: %s" % [diff, str(_du_times.map(func(x): return snappedf(x, 0.1)))])
+			get_tree().quit(0)
+		else:
+			_du = 3
+			_duel_place(scene)
+
+
+func _duel_place(scene: Node) -> void:
+	var me: Player = scene.me
+	me.position = Vector2(960, 700)
+	scene.shield[me.peer_id] = false
+	me.shield_left = 0.0
+	me._set_shield(false)
+	for p: Player in scene.players.values():
+		if p.brain:
+			p.position = Vector2(1310, 700)
+			p.brain.on_respawn()
+	_du_t0 = t

@@ -153,7 +153,7 @@ func _ready() -> void:
 			sy += 44
 
 	if Net.is_host():
-		var back := UI.button("BACK TO LOBBY", "", "outline_dark", Vector2(180, 64), 18)
+		var back := UI.button("MAIN MENU" if Game.is_training() else "BACK TO LOBBY", "", "outline_dark", Vector2(180, 64), 18)
 		UI.place(s, back, Vector2(1022, 742))
 		back.pressed.connect(Game.back_to_lobby)
 		var again := UI.button("PLAY AGAIN", "↻", "pri", Vector2(162, 64), 21)

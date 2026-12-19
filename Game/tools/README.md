@@ -12,6 +12,7 @@ ran when they were made (`/tmp/...`); change them to your own folders first.
 |---|---|---|
 | `hulls.py` | outline of every obstacle (hulls.json) | `Design/Alley Arena/alley_arena.blend` |
 | `walls.py` | `data/alley_map.gd` (wall shapes, heights) | hulls.json |
+| `blocky.py` | turns every wall shape in `data/alley_map.gd` into a box (run after `walls.py`) | `data/alley_map.gd` |
 | `lights.py` | car headlight positions in `data/alley_map.gd` | the map .blend |
 | `broken.py` | the wrecked cars and `alley_arena_cars.blend` | the map .blend |
 | `tilt_map.py` | tilted map renders (bg, wrecks, prop masks) | `alley_arena_cars.blend` |
@@ -28,3 +29,10 @@ The camera angle (55 degrees, `PITCH`) must match in `tilt_map.py`, `tilt_chars.
 ## music.py
 Makes the background music loop (`assets/music/theme.ogg`): `python music.py theme.wav`, then
 `ffmpeg -i theme.wav -c:a libvorbis -q:a 4 theme.ogg`. Tempo, chords and length are at the top.
+
+## layout_tool/
+Drag-and-drop editor for the obstacles (`index.html`, open it with a local web server).
+`render_layout.py` renders `bg.png`/`props.png` from `alley_arena_cars.blend`, `cut.py` cuts them
+into `bg.jpg`, `sprites/` and `data.json`. `apply_layout.py` moves each obstacle group (meshes, caps,
+lights, wrecked twin, headlight beams) in a .blend by the layout JSON the editor copies out.
+Then re-run `hulls.py`, `walls.py`, `blocky.py`, `lights.py`, `tilt_map.py`, `tilt_cut.py`.

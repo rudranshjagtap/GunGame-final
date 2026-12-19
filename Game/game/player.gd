@@ -37,9 +37,9 @@ var move_blend := 0.0     # 0 standing still, 1 moving (for spread)
 var shield_left := 0.0
 var can_act := false      # false until the match starts
 var aim_at = null         # tests only: aim here instead of at the mouse
-var pull := Vector2.ZERO  # Gravity Well pull this frame (px/s)
 var vel := Vector2.ZERO   # measured velocity (every peer), for aim assist leading
 var muzzle_flash := 0.0   # 1 right after a shot, fades fast
+var brain: Bot            # training arena: the AI that plays this one (host only)
 
 # Tilted model (assets/chars/tilt/<name>.png), rendered from
 # Design/Characters/gungame_characters.blend with the game's tilted camera:
@@ -64,13 +64,13 @@ func setup(id: int, idx: int, start: Vector2, m: Node) -> void:
 	peer_id = id
 	char_idx = idx
 	color = Game.CHARACTERS[idx].color
-	display_name = Game.CHARACTERS[idx].name
+	display_name = Game.display_name(id)   # the player's profile name, not the character's
 	name = "P%d" % id
 	position = start
 	_target_pos = start
 	match_node = m
 	_last_pos = start
-	var path := "res://assets/chars/tilt/%s.png" % display_name.to_lower()
+	var path := "res://assets/chars/tilt/%s.png" % str(Game.CHARACTERS[idx].name).to_lower()
 	if ResourceLoader.exists(path):
 		sheet = load(path)
 	set_multiplayer_authority(id)
@@ -101,11 +101,35 @@ func _physics_process(delta: float) -> void:
 	if moved < 100.0 and delta > 0.0:
 		_move_speed = lerpf(_move_speed, moved / delta, clampf(delta * 12.0, 0.0, 1.0))
 	_anim += delta * clampf(_move_speed / Tuning.SPEED, 0.0, 1.5)
-	if is_local:
+	if brain:
+		brain.tick(delta)
+	elif is_local:
 		_local_update(delta)
 	else:
 		_remote_update(delta)
 	queue_redraw()
+
+
+
+## Gravity Well: inside someone else's well you are pulled gently toward the
+## centre, and the part of your move that heads out of it is slowed. Both are
+## tuned so running out always works (slower near the centre). Dashing ignores it.
+func well_drag(v: Vector2) -> Vector2:
+	for w in match_node.vortexes():
+		var fx: AreaFx = w
+		if fx.owner_id == peer_id:
+			continue
+		var out := position - fx.position
+		var dist := out.length()
+		if dist >= fx.radius + Tuning.RADIUS or dist < 0.01:
+			continue
+		var n := out / dist
+		var away := v.dot(n)
+		if away > 0.0:
+			v -= n * away * (1.0 - Abilities.VORTEX_DRAG)
+		if dist < fx.radius and dist > 4.0:
+			v -= n * Abilities.VORTEX_PULL * (1.0 - dist / fx.radius * 0.6)
+	return v
 
 
 # ------------------------------------------------------------------ local
@@ -113,48 +137,22 @@ func _physics_process(delta: float) -> void:
 func _local_update(delta: float) -> void:
 	if not alive or not can_act or Game.phase != "match" or (match_node.hud and match_node.hud.blocks_input()):
 		velocity = Vector2.ZERO
-		pull = Vector2.ZERO
 		return
 	var input := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	# The cursor points at gun height, not at the ground (see View.GUN_LIFT).
 	var target: Vector2 = get_global_mouse_position() + Vector2(0, View.GUN_LIFT) if aim_at == null else aim_at
 	aim = (target - global_position).angle()
-
-	# timers
-	fire_cooldown = max(0.0, fire_cooldown - delta)
-	if shield_left > 0.0:
-		shield_left -= delta
-		if shield_left <= 0.0:
-			_set_shield(false)
-	if reload_left > 0.0:
-		reload_left -= delta
-		if reload_left <= 0.0:
-			var take: int = min(Tuning.MAG - ammo, reserve)
-			ammo += take
-			reserve -= take
-	if dashes < Tuning.DASH_MAX and Tuning.DASH_REFILL_TIME > 0.0:
-		dash_refill -= delta
-		if dash_refill <= 0.0:
-			dashes += 1
-			dash_refill = Tuning.DASH_REFILL_TIME
+	tick_timers(delta)
 
 	# dash: the way you're moving, or the way you face if standing still
-	if Input.is_action_just_pressed("dash") and has_dash and dash_left <= 0.0:
-		var dir := input.normalized() if input.length() > 0.1 else Vector2.RIGHT.rotated(aim)
-		dash_vel = dir * (Tuning.DASH_DISTANCE / Tuning.DASH_TIME)
-		dash_left = Tuning.DASH_TIME
-		if dashes == Tuning.DASH_MAX:
-			dash_refill = Tuning.DASH_REFILL_TIME
-		dashes -= 1
-		Sfx.play("dash")
+	if Input.is_action_just_pressed("dash"):
+		start_dash(input)
 
 	if dash_left > 0.0:
 		dash_left -= delta
 		velocity = dash_vel
 	else:
-		var speed := Tuning.SPEED * (1.0 - Abilities.FROST_SLOW if slow_left > 0.0 else 1.0)
-		velocity = input.limit_length(1.0) * speed + pull
-	pull = Vector2.ZERO
+		velocity = well_drag(input.limit_length(1.0) * move_speed())
 	move_and_slide()
 	_wrap()
 
@@ -180,11 +178,61 @@ func _local_update(delta: float) -> void:
 		_state.rpc(position, aim)
 
 
+## Fire cooldown, spawn shield, reload and dash refill (the owner's copy: you or a bot).
+func tick_timers(delta: float) -> void:
+	fire_cooldown = max(0.0, fire_cooldown - delta)
+	if shield_left > 0.0:
+		shield_left -= delta
+		if shield_left <= 0.0:
+			_set_shield(false)
+	if reload_left > 0.0:
+		reload_left -= delta
+		if reload_left <= 0.0:
+			var take: int = min(Tuning.MAG - ammo, reserve)
+			ammo += take
+			reserve -= take
+	if dashes < Tuning.DASH_MAX and Tuning.DASH_REFILL_TIME > 0.0:
+		dash_refill -= delta
+		if dash_refill <= 0.0:
+			dashes += 1
+			dash_refill = Tuning.DASH_REFILL_TIME
+
+
+## Dash the way `dir` points, or the way you face if it's (almost) zero.
+func start_dash(dir: Vector2) -> bool:
+	if not has_dash or dash_left > 0.0:
+		return false
+	var d := dir.normalized() if dir.length() > 0.1 else Vector2.RIGHT.rotated(aim)
+	dash_vel = d * (Tuning.DASH_DISTANCE / Tuning.DASH_TIME)
+	dash_left = Tuning.DASH_TIME
+	if dashes == Tuning.DASH_MAX:
+		dash_refill = Tuning.DASH_REFILL_TIME
+	dashes -= 1
+	_sound("dash")
+	return true
+
+
+func move_speed() -> float:
+	return Tuning.SPEED * (1.0 - Abilities.FROST_SLOW if slow_left > 0.0 else 1.0)
+
+
+## Your own sounds play flat; a bot's come from where it stands.
+func _sound(key: String) -> void:
+	if is_local:
+		Sfx.play(key)
+	else:
+		Sfx.play_at(key, position)
+
+
 func start_reload() -> void:
 	if reload_left > 0.0 or ammo >= Tuning.MAG or reserve <= 0:
 		return
 	reload_left = Tuning.RELOAD_TIME
-	Sfx.play("reload")
+	_sound("reload")
+
+
+func fire_once() -> void:
+	_fire()
 
 
 func _fire() -> void:
@@ -205,7 +253,8 @@ func _fire() -> void:
 	origin = origin.clamp(Vector2(1, 1), Vector2(ARENA - 1, ARENA - 1))
 	var angle := _assisted_aim(origin) + deg_to_rad(randf_range(-spread, spread) * 0.5)
 	match_node.fire(peer_id, origin, angle, mask)
-	match_node.add_shake(2.0)
+	if is_local:
+		match_node.add_shake(2.0)
 	if ammo == 0:
 		start_reload()
 
@@ -213,8 +262,8 @@ func _fire() -> void:
 ## Aim assist: if an enemy we can see is within AIM_ASSIST_DEG of where we
 ## aim, shoot at where they will be when the bullet arrives.
 func _assisted_aim(origin: Vector2) -> float:
-	if Tuning.AIM_ASSIST_DEG <= 0.0:
-		return aim
+	if Tuning.AIM_ASSIST_DEG <= 0.0 or brain:
+		return aim   # bots aim for themselves (their difficulty sets how well)
 	var best := aim
 	var best_diff := deg_to_rad(Tuning.AIM_ASSIST_DEG)
 	var space := get_world_2d().direct_space_state

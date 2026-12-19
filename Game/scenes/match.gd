@@ -58,6 +58,8 @@ func _ready() -> void:
 		var id: int = ids[i]
 		var p := Player.new()
 		p.setup(id, Game.players[id].char, MapData.SPAWNS[i % MapData.SPAWNS.size()], self)
+		if Game.is_bot(id):
+			p.brain = Bot.new(p, self, Game.settings.get("difficulty", 1))
 		holder.add_child(p)
 		players[id] = p
 		if id == Net.my_id():
@@ -204,7 +206,7 @@ func _process(delta: float) -> void:
 
 func _try_start() -> void:
 	for id in players:
-		if not Game.loaded_ids.has(id):
+		if not Game.loaded_ids.has(id) and not Game.is_bot(id):
 			return
 	running = true
 	_go.rpc(time_left)
@@ -220,6 +222,10 @@ func _go(seconds: float) -> void:
 	if me:
 		me.can_act = true
 		me.shield_left = Tuning.SPAWN_SHIELD
+	for p: Player in players.values():
+		if p.brain:
+			p.can_act = true
+			p.shield_left = Tuning.SPAWN_SHIELD
 	hud.toast("GO!")
 
 
@@ -240,7 +246,8 @@ func _on_peer_left(id: int) -> void:
 ## Called by the local player when they shoot.
 func fire(id: int, origin: Vector2, angle: float, mask: int) -> void:
 	_spawn_bullet(id, origin, angle, mask)
-	_remote_fire.rpc(id, origin, angle, mask)
+	if not Net.offline:
+		_remote_fire.rpc(id, origin, angle, mask)
 	if Net.is_host():
 		_count_shot(id)
 
@@ -311,11 +318,10 @@ func held_mask(id: int) -> int:
 
 
 ## Closest player the segment a->b passes through (not the shooter).
+## Players are hit as a capsule that matches the standing model (Tuning.HIT_UP/DOWN).
 func bullet_player_hit(a: Vector2, b: Vector2, shooter: int, extra := 3.0, skip: Array = []) -> Dictionary:
 	var best := {}
-	var d := b - a
-	var len2 := d.length_squared()
-	if len2 < 0.0001:
+	if (b - a).length_squared() < 0.0001:
 		return best
 	var r := Tuning.RADIUS + extra
 	for id in players:
@@ -324,25 +330,59 @@ func bullet_player_hit(a: Vector2, b: Vector2, shooter: int, extra := 3.0, skip:
 		var p: Player = players[id]
 		if not p.alive:
 			continue
-		# segment / circle intersection
-		var f := a - p.position
-		var bq := 2.0 * f.dot(d)
-		var c := f.dot(f) - r * r
-		var disc := bq * bq - 4.0 * len2 * c
-		if disc < 0.0:
-			continue
-		var t := (-bq - sqrt(disc)) / (2.0 * len2)
-		if c < 0.0:
-			t = 0.0   # starts inside
-		if t >= 0.0 and t <= 1.0 and (best.is_empty() or t < best.t):
+		var top := p.position + Vector2(0, -Tuning.HIT_UP)
+		var bot := p.position + Vector2(0, Tuning.HIT_DOWN)
+		# capsule = the two end circles + the box between them
+		var t := minf(_seg_circle(a, b, top, r), _seg_circle(a, b, bot, r))
+		t = minf(t, _seg_box(a, b, Rect2(top.x - r, top.y, r * 2.0, bot.y - top.y)))
+		if t <= 1.0 and (best.is_empty() or t < best.t):
 			best = {"t": t, "id": id}
 	return best
+
+
+## Where segment a->b first touches the circle, as a fraction 0..1 (2.0 = never).
+static func _seg_circle(a: Vector2, b: Vector2, centre: Vector2, r: float) -> float:
+	var d := b - a
+	var len2 := d.length_squared()
+	var f := a - centre
+	var c := f.dot(f) - r * r
+	if c < 0.0:
+		return 0.0   # starts inside
+	var bq := 2.0 * f.dot(d)
+	var disc := bq * bq - 4.0 * len2 * c
+	if disc < 0.0:
+		return 2.0
+	var t := (-bq - sqrt(disc)) / (2.0 * len2)
+	return t if t >= 0.0 and t <= 1.0 else 2.0
+
+
+## Where segment a->b first enters the box, as a fraction 0..1 (2.0 = never).
+static func _seg_box(a: Vector2, b: Vector2, box: Rect2) -> float:
+	if box.has_point(a):
+		return 0.0
+	var d := b - a
+	var t0 := 0.0
+	var t1 := 1.0
+	for axis in 2:
+		var lo: float = box.position[axis]
+		var hi: float = box.end[axis]
+		if absf(d[axis]) < 0.000001:
+			if a[axis] < lo or a[axis] > hi:
+				return 2.0
+			continue
+		var ta := (lo - a[axis]) / d[axis]
+		var tb := (hi - a[axis]) / d[axis]
+		t0 = maxf(t0, minf(ta, tb))
+		t1 = minf(t1, maxf(ta, tb))
+		if t0 > t1:
+			return 2.0
+	return t0
 
 
 # ---------------------------------------------------------------- referee (host)
 
 func host_bullet_hit(victim: int, shooter: int, mult := 1.0, mask := 0, pos := Vector2.ZERO,
-		group := {}, pellet := false) -> void:
+		group := {}, pellet := false, side_split := false) -> void:
 	if not Net.is_host() or dead.get(victim, true) or not running:
 		return
 	if stats.has(shooter):
@@ -369,17 +409,20 @@ func host_bullet_hit(victim: int, shooter: int, mult := 1.0, mask := 0, pos := V
 			host_damage(best, shooter, int(round(dmg * Abilities.SHOCK_DAMAGE)), true)
 			if Abilities.has(mask, Abilities.FROST):
 				_slowed.rpc(best, Abilities.FROST_TIME)
-	_bullet_effects(shooter, mask, pos, group, pellet, 0.0)
+	if not side_split:
+		_bullet_effects(shooter, mask, pos, group, pellet, 0.0)
 
 
 ## A bullet stopped without hitting anyone (wall or out of range).
-func host_bullet_end(shooter: int, mask: int, pos: Vector2, group: Dictionary, pellet: bool, travelled: float) -> void:
-	if not Net.is_host() or not running:
+func host_bullet_end(shooter: int, mask: int, pos: Vector2, group: Dictionary, pellet: bool, travelled: float,
+		side_split := false) -> void:
+	if not Net.is_host() or not running or side_split:
 		return
 	_bullet_effects(shooter, mask, pos, group, pellet, travelled)
 
 
 ## Cluster Shot, Incendiary and Gravity Well, where a bullet hits or dies.
+## Splitter's side bullets never get here: only the middle one leaves an area.
 func _bullet_effects(shooter: int, mask: int, pos: Vector2, group: Dictionary, pellet: bool, travelled: float) -> void:
 	var grow := 1.0
 	if Abilities.has(mask, Abilities.LONG_SHOT):
@@ -527,6 +570,8 @@ func _swap_to_wreck(car: int) -> void:
 
 ## Owner reports going through an edge: costs HP but never kills.
 func report_portal(id: int) -> void:
+	if Game.is_bot(id):
+		return   # bots stay inside the arena
 	_portal_used.rpc_id(1, id)
 
 
@@ -539,6 +584,12 @@ func _portal_used(id: int) -> void:
 
 
 func report_shield(id: int, on: bool) -> void:
+	if Game.is_bot(id):
+		# A bot lives on the host: no message needed.
+		players[id].shielded = on
+		if not on:
+			shield[id] = false
+		return
 	_shield_changed.rpc(id, on)
 
 
@@ -593,6 +644,8 @@ func _heal_gone(n: int, id: int, amount: int) -> void:
 			hud.toast("+%d HP · AMMO FULL" % amount if amount > 0 else "AMMO FULL")
 			Sfx.play("heal")
 		else:
+			if players[id].brain:
+				players[id].refill_ammo()
 			Sfx.play_at("heal", players[id].position)
 
 
@@ -788,6 +841,8 @@ func _died(victim: int, killer: int, leader: int) -> void:
 		hud.show_respawn(killer)
 	elif killer == Net.my_id() and me:
 		me.refill_dash()
+	if victim != killer and players.has(killer) and players[killer].brain:
+		players[killer].refill_dash()
 
 
 @rpc("authority", "call_local", "reliable")
@@ -795,6 +850,8 @@ func _respawn(id: int, pos: Vector2) -> void:
 	if not players.has(id):
 		return
 	players[id].reset_for_spawn(pos)
+	if players[id].brain:
+		players[id].brain.on_respawn()
 	if id == Net.my_id():
 		hud.hide_respawn()
 
@@ -824,7 +881,7 @@ func _result_rows() -> Array:
 			continue
 		var ch := Game.char_of(id)
 		var s: Dictionary = stats[id]
-		rows.append({"id": id, "name": ch.name, "color": ch.color.to_html(false), "kills": s.kills,
+		rows.append({"id": id, "name": Game.display_name(id), "color": ch.color.to_html(false), "kills": s.kills,
 			"deaths": s.deaths, "damage": s.damage, "shots": s.shots, "hits": s.hits, "best_streak": s.best_streak})
 	rows.sort_custom(func(a, b):
 		if a.kills != b.kills:

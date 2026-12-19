@@ -229,7 +229,7 @@ func _row(i: int) -> Control:
 	if mine:
 		tag = "LOCKED" if _me().locked else "YOU"
 	elif taken:
-		tag = "TAKEN"
+		tag = Game.display_name(owner_id).to_upper()   # who has it
 	if tag != "":
 		var pl := UI.label(tag, "lbl", 10, Color(UI.INK, 0.999))
 		var pc := PanelContainer.new()

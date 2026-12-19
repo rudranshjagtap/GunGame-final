@@ -12,6 +12,12 @@ const VIEW_WIDTH := 1200.0          # px of arena across the screen (was 1480 be
 const MAX_HP := 200
 const SPEED := 260.0                # px/s
 const RADIUS := 20.0
+# Bullet hitbox, 2.5D: bullets fly at gun height, so on screen a tracer crosses a
+# standing character anywhere from the feet to the head, not just the ground
+# circle. Bullets hit a capsule that runs from HIT_UP px north of the player to
+# HIT_DOWN px south of them (ground px), RADIUS wide, which matches the model.
+const HIT_UP := 35.0
+const HIT_DOWN := 45.0
 const PORTAL_COST := 10             # HP per edge pass, never below 1
 const RESPAWN_TIME := 3.0
 const SPAWN_SHIELD := 1.5           # seconds, ends early when you shoot

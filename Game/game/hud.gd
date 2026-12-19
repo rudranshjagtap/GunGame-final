@@ -375,7 +375,7 @@ func hurt() -> void:
 
 func show_respawn(killer: int) -> void:
 	var ch := Game.char_of(killer)
-	_resp_name.text = ch.name.to_upper()
+	_resp_name.text = Game.display_name(killer).to_upper()
 	_resp_name.add_theme_color_override("font_color", ch.color)
 	_resp_left = Tuning.RESPAWN_TIME
 	_respawn.visible = true
@@ -401,14 +401,14 @@ func kill_feed(killer: int, victim: int) -> void:
 	row.add_child(h)
 	var k := Game.char_of(killer)
 	var v := Game.char_of(victim)
-	h.add_child(UI.label(k.name.to_upper(), "text", 16, k.color))
+	h.add_child(UI.label(Game.display_name(killer).to_upper(), "text", 16, k.color))
 	var gun := TextureRect.new()
 	gun.texture = load("res://assets/ui/rifle_side.png")
 	gun.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	gun.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	gun.custom_minimum_size = Vector2(46, 18)
 	h.add_child(gun)
-	h.add_child(UI.label(v.name.to_upper(), "text", 16, v.color))
+	h.add_child(UI.label(Game.display_name(victim).to_upper(), "text", 16, v.color))
 	_feed.add_child(row)
 	if _feed.get_child_count() > 5:
 		_feed.get_child(0).queue_free()

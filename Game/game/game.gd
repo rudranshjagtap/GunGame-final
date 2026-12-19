@@ -27,6 +27,10 @@ const CHARACTERS := [
 
 const MATCH_TIMES := [5, 8, 10, 12, 15]
 
+# Training arena: play alone against AI bots (see game/bot.gd).
+const DIFFICULTIES := ["EASY", "MEDIUM", "HARD"]
+const BOT_ID := 1001          # bots get peer ids from here up (real peers are 1 or random)
+
 # peer id -> {"slot": int, "name": String, "char": int (-1 = none), "locked": bool}
 var players := {}
 var settings := {"minutes": 10, "mode": "DEATHMATCH", "map": "ALLEY WAY"}
@@ -84,11 +88,19 @@ func char_of(peer_id: int) -> Dictionary:
 	return {"name": "Player", "color": Color("#E8DFCC"), "color_name": "", "img": ""}
 
 
+func is_training() -> bool:
+	return Net.offline
+
+
+func is_bot(peer_id: int) -> bool:
+	return players.has(peer_id) and players[peer_id].get("bot", false)
+
+
 func display_name(peer_id: int) -> String:
 	if not players.has(peer_id):
 		return "?"
 	var p: Dictionary = players[peer_id]
-	return CHARACTERS[p.char].name if p.char >= 0 else p.name
+	return p.name
 
 
 func sorted_ids() -> Array:
@@ -111,9 +123,22 @@ func host_lobby() -> String:
 	if err != "":
 		return err
 	players = {1: _new_player(1)}
+	players[1].name = _unique_name(Prefs.player_name, 1)
 	phase = "lobby"
 	goto(LOBBY)
 	return ""
+
+
+## Training arena: straight to character select, no lobby. The bots are added
+## when the match starts (see start_match).
+func start_training(difficulty: int, bots: int, minutes: int) -> void:
+	Net.start_offline()
+	players = {1: _new_player(1)}
+	players[1].name = _unique_name(Prefs.player_name, 1)
+	settings = {"minutes": minutes, "mode": "TRAINING · " + DIFFICULTIES[difficulty], "map": "ALLEY WAY",
+		"difficulty": difficulty, "bots": clampi(bots, 1, CHARACTERS.size() - 1)}
+	phase = "select"
+	goto(SELECT)
 
 
 func join_lobby(code: String) -> String:
@@ -139,8 +164,27 @@ func _new_player(id: int) -> Dictionary:
 	return {"slot": slot, "name": "Player %d" % (slot + 1), "char": -1, "locked": false}
 
 
+## A player's profile name, tidied; "Player N" if they have none, and
+## "Name 2", "Name 3"… if someone in the lobby already has it.
+func _unique_name(raw: String, id: int) -> String:
+	var base := Prefs.clean_name(raw)
+	if base == "":
+		return players[id].name if players.has(id) else "Player"
+	var taken := []
+	for other in players:
+		if other != id:
+			taken.append(str(players[other].name).to_lower())
+	var n := base
+	var k := 2
+	while n.to_lower() in taken:
+		var tail := " %d" % k
+		n = base.left(Prefs.NAME_MAX - tail.length()).strip_edges() + tail
+		k += 1
+	return n
+
+
 func _on_joined() -> void:
-	_request_join.rpc_id(1)
+	_request_join.rpc_id(1, Prefs.player_name)
 
 
 func _on_host_lost() -> void:
@@ -166,7 +210,7 @@ func _on_peer_disconnected(id: int) -> void:
 
 
 @rpc("any_peer", "reliable")
-func _request_join() -> void:
+func _request_join(profile_name := "") -> void:
 	if not Net.is_host():
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -177,6 +221,7 @@ func _request_join() -> void:
 		_refuse.rpc_id(id, "That lobby is full (8 / 8).")
 		return
 	players[id] = _new_player(id)
+	players[id].name = _unique_name(profile_name, id)
 	_broadcast_lobby()
 
 
@@ -213,6 +258,9 @@ func set_match_minutes(m: int) -> void:
 func open_character_select() -> void:
 	if not Net.is_host():
 		return
+	for id in players.keys():
+		if is_bot(id):
+			players.erase(id)   # training: new bots come in when the match starts
 	for p in players.values():
 		p.locked = false
 		p.char = -1
@@ -224,6 +272,9 @@ func open_character_select() -> void:
 ## Host only: back to the waiting room (from results).
 func back_to_lobby() -> void:
 	if not Net.is_host():
+		return
+	if is_training():
+		leave_lobby()
 		return
 	phase = "lobby"
 	for p in players.values():
@@ -274,6 +325,8 @@ func start_match() -> void:
 		return
 	if players[1].locked == false:
 		return
+	if is_training():
+		_add_bots()
 	var free := []
 	for i in CHARACTERS.size():
 		if char_taken_by(i) == 0:
@@ -285,6 +338,18 @@ func start_match() -> void:
 		players[id].locked = true
 	phase = "match"
 	_begin_match.rpc(players, settings)
+
+
+## Training: fresh bots (a replay drops the last match's ones first).
+func _add_bots() -> void:
+	for id in players.keys():
+		if is_bot(id):
+			players.erase(id)
+	for i in settings.get("bots", 3):
+		var id: int = BOT_ID + i
+		players[id] = _new_player(id)
+		players[id].name = "Bot %d" % (i + 1)
+		players[id].bot = true
 
 
 @rpc("authority", "call_local", "reliable")
@@ -312,6 +377,9 @@ func _match_loaded() -> void:
 func end_match(rows: Array) -> void:
 	if not Net.is_host():
 		return
+	if is_training():
+		_show_results(rows)
+		return
 	_show_results.rpc(rows)
 	# The host leaves the match a moment later, so late packets from players still find it.
 	phase = "results"
@@ -323,7 +391,7 @@ func end_match(rows: Array) -> void:
 func host_quit_match(rows: Array) -> void:
 	if not Net.is_host():
 		return
-	if players.size() > 1:
+	if players.size() > 1 and not is_training():
 		_show_results.rpc(rows)
 		phase = "results"
 		get_tree().create_timer(0.5).timeout.connect(leave_lobby.bind("You left the match."))

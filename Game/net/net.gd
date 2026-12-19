@@ -1,6 +1,9 @@
 # Net: the only file that knows HOW players connect.
 #
-# Right now it uses ENet over the local network (LAN). Everything else in the
+# Right now it uses ENet (UDP, port 7777). On the same Wi-Fi players join with a
+# 6-character lobby code. Over the internet they type an address instead, such as
+# a playit.gg tunnel address "name.ply.gg:12345" (see PLAY_ONLINE.md).
+# Everything else in the
 # game talks to Godot's high-level multiplayer API (rpc, multiplayer.get_unique_id,
 # peer_connected ...), which works the same over any transport.
 # To move to Steam or a relay later, replace host() / join() / leave() and the
@@ -15,12 +18,15 @@ signal host_lost                   # the host closed the game or the network dro
 const PORT := 7777
 const MAX_PLAYERS := 8
 const JOIN_TIMEOUT := 6.0
+const ONLINE_JOIN_TIMEOUT := 12.0   # tunnels and long distances need longer
 
 # Lobby code alphabet: no 0/O or 1/I, so codes are easy to read out loud.
 const ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 var lobby_code := ""
 var host_ip := ""
+var offline := false               # training arena: no network, this PC runs everything
+var join_address := ""             # what was typed, when joining by address (not by code)
 var _join_timer: SceneTreeTimer
 
 
@@ -36,11 +42,18 @@ func is_online() -> bool:
 
 
 func is_host() -> bool:
-	return is_online() and multiplayer.is_server()
+	return offline or (is_online() and multiplayer.is_server())
 
 
 func my_id() -> int:
 	return multiplayer.get_unique_id()
+
+
+## Training arena: play alone against bots. Nothing is opened on the network;
+## the offline peer makes this PC peer 1 and the host of its own match.
+func start_offline() -> void:
+	leave()
+	offline = true
 
 
 ## Start hosting. Returns "" on success, or an error message.
@@ -57,31 +70,89 @@ func host() -> String:
 	return ""
 
 
-## Join using a 6-character lobby code, or a plain IP address.
+## Join using a 6-character lobby code, or an address: an IP or a domain name,
+## with an optional port ("192.168.1.5", "name.ply.gg:12345", "1.2.3.4:7777").
 ## Returns "" if the attempt started; the result comes as joined / join_failed.
-func join(code_or_ip: String) -> String:
+func join(code_or_address: String) -> String:
 	leave()
-	var ip := ip_from_code(code_or_ip)
-	if ip == "":
-		return "That code doesn't look right. Check it with your host."
+	var target := parse_address(code_or_address)
+	var ip := ""
+	var port := PORT
+	if target.is_empty():
+		ip = ip_from_code(code_or_address)
+		if ip == "":
+			return "That code doesn't look right. Check it with your host."
+	else:
+		port = target.port
+		ip = resolve(target.host)
+		if ip == "":
+			return "Couldn't find %s. Check the address with your host." % target.host
 	var peer := ENetMultiplayerPeer.new()
-	var err := peer.create_client(ip, PORT)
+	var err := peer.create_client(ip, port)
 	if err != OK:
 		return "Could not start connecting to %s." % ip
 	multiplayer.multiplayer_peer = peer
 	host_ip = ip
-	lobby_code = code_from_ip(ip)
-	_join_timer = get_tree().create_timer(JOIN_TIMEOUT)
+	if target.is_empty():
+		lobby_code = code_from_ip(ip)
+	else:
+		join_address = "%s:%d" % [target.host, port]
+	var wait := JOIN_TIMEOUT if target.is_empty() else ONLINE_JOIN_TIMEOUT
+	_join_timer = get_tree().create_timer(wait)
 	_join_timer.timeout.connect(_on_join_timeout.bind(peer))
 	return ""
 
 
+## Splits a typed address into {host, port}. Returns {} when the text is a lobby
+## code rather than an address (no dot and no colon).
+func parse_address(text: String) -> Dictionary:
+	text = text.strip_edges()
+	for prefix in ["udp://", "http://", "https://"]:
+		if text.to_lower().begins_with(prefix):
+			text = text.substr(prefix.length())
+	text = text.trim_suffix("/")
+	if not ("." in text or ":" in text):
+		return {}
+	var host := text
+	var port := PORT
+	if text.begins_with("["):                      # [ipv6]:port
+		var end := text.find("]")
+		if end < 0:
+			return {}
+		host = text.substr(1, end - 1)
+		var rest := text.substr(end + 1)
+		if rest.begins_with(":") and rest.substr(1).is_valid_int():
+			port = int(rest.substr(1))
+	elif text.count(":") == 1:                     # host:port
+		var bits := text.split(":")
+		host = bits[0]
+		if not bits[1].is_valid_int():
+			return {}
+		port = int(bits[1])
+	if host == "" or port < 1 or port > 65535:
+		return {}
+	return {"host": host.to_lower(), "port": port}
+
+
+## IP address for a host name ("" if it can't be found). Prefers IPv4, which is
+## what playit.gg and most home networks hand out.
+func resolve(host: String) -> String:
+	if host.is_valid_ip_address():
+		return host
+	var ip := IP.resolve_hostname(host, IP.TYPE_IPV4)
+	if ip == "":
+		ip = IP.resolve_hostname(host, IP.TYPE_ANY)
+	return ip
+
+
 func leave() -> void:
 	_join_timer = null
+	offline = false
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	lobby_code = ""
+	join_address = ""
 
 
 func _on_connected() -> void:
@@ -91,16 +162,24 @@ func _on_connected() -> void:
 
 func _on_failed() -> void:
 	_join_timer = null
+	var online := join_address != ""
 	leave()
-	join_failed.emit("Couldn't reach the host. Are you on the same Wi-Fi?")
+	join_failed.emit(_no_host_message(online, "Couldn't reach the host."))
 
 
 func _on_join_timeout(peer: MultiplayerPeer) -> void:
 	# Still trying to connect with this same peer after JOIN_TIMEOUT seconds.
 	if multiplayer.multiplayer_peer == peer \
 			and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTING:
+		var online := join_address != ""
 		leave()
-		join_failed.emit("No lobby found with that code. Is the host on the same Wi-Fi?")
+		join_failed.emit(_no_host_message(online, "No lobby found with that code."))
+
+
+func _no_host_message(online: bool, lan_text: String) -> String:
+	if online:
+		return "No lobby at that address. Is the host's game and playit running?"
+	return lan_text + " Is the host on the same Wi-Fi?"
 
 
 func _on_server_gone() -> void:

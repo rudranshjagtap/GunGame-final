@@ -1,4 +1,5 @@
-# Join lobby (Design/UI/02_join.png): type the host's 6-character code.
+# Join lobby (Design/UI/02_join.png): type the host's 6-character code,
+# or an online address such as "name.ply.gg:12345" (see PLAY_ONLINE.md).
 extends Control
 
 var _input: LineEdit
@@ -22,7 +23,7 @@ func _ready() -> void:
 	s.add_child(p)
 	UI.place(p, UI.label("Join lobby", "cap", 15, UI.RUST), Vector2(48, 44))
 	UI.place(p, UI.label("ENTER THE CODE", "big", 52), Vector2(48, 64))
-	UI.place(p, UI.label("Ask your host for the 6-character lobby code.", "typ", 15, Color(UI.INK, 0.75)), Vector2(48, 142))
+	UI.place(p, UI.label("Ask your host for the 6-character lobby code.\nOnline? Type their address, like name.ply.gg:12345", "typ", 15, Color(UI.INK, 0.75)), Vector2(48, 142))
 
 	# Six boxes, with a dash after the third, like the mockup.
 	var row := HBoxContainer.new()
@@ -50,7 +51,7 @@ func _ready() -> void:
 
 	# The real text field is invisible; the boxes above show what's typed.
 	_input = LineEdit.new()
-	_input.max_length = 15   # room for a plain IP address too
+	_input.max_length = 80   # room for an online address too
 	_input.modulate.a = 0.0
 	_input.size = Vector2(10, 10)
 	_input.position = Vector2(48, 196)
@@ -75,19 +76,19 @@ func _ready() -> void:
 
 
 func _on_text_changed(t: String) -> void:
-	var up := t.to_upper()
+	var is_ip := "." in t or ":" in t
+	var up := t if is_ip else t.to_upper()
 	if up != t:
 		var caret := _input.caret_column
 		_input.text = up
 		_input.caret_column = caret
-	var is_ip := "." in up
 	var clean := up.replace("-", "").replace(" ", "")
 	for i in 6:
 		_boxes[i].text = "" if is_ip else (clean[i] if i < clean.length() else "")
 		var active: bool = i == mini(clean.length(), 5) and not is_ip
 		_box_bgs[i].add_theme_stylebox_override("panel",
 			UI.box(UI.FIELD, UI.RUST if active else Color(UI.INK, 0.25), 2 if active else 1))
-	_status.text = ("Joining by IP address: " + up) if is_ip else ""
+	_status.text = ("Joining by address: " + up.strip_edges()) if is_ip else ""
 
 
 func _on_join() -> void:

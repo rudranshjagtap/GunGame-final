@@ -31,19 +31,27 @@ func _ready() -> void:
 	# Lobby code
 	var code_p := UI.panel(Rect2(64, 230, 560, 230))
 	_s.add_child(code_p)
-	UI.place(code_p, UI.label("Lobby code", "lbl", 13), Vector2(32, 28))
-	var code := UI.label(Net.pretty_code(Net.lobby_code), "big", 88)
+	# Joined by an online address: show that instead of a LAN code.
+	var online := Net.join_address != ""
+	UI.place(code_p, UI.label("Host address" if online else "Lobby code", "lbl", 13), Vector2(32, 28))
+	var shown := Net.join_address if online else Net.pretty_code(Net.lobby_code)
+	var code := UI.label(shown, "big", (34 if shown.length() <= 20 else 24) if online else 88)
 	var fv := FontVariation.new()
 	fv.base_font = UI.font("anton")
 	fv.spacing_glyph = 6
 	code.add_theme_font_override("font", fv)
-	UI.place(code_p, code, Vector2(32, 34))
-	var copy := UI.button("COPY CODE", "", "pri", Vector2(117, 42), 15, true)
+	UI.place(code_p, code, Vector2(32, 80 if online else 34))
+	var copy := UI.button("COPY" if online else "COPY CODE", "", "pri", Vector2(117, 42), 15, true)
 	UI.place(code_p, copy, Vector2(32, 152))
 	copy.pressed.connect(func():
-		DisplayServer.clipboard_set(Net.pretty_code(Net.lobby_code))
-		UI.toast(self, "Code copied."))
-	var share := UI.label("Share this with your crew.\nLAN address " + Net.host_ip, "typ", 13, Color(UI.INK, 0.65))
+		DisplayServer.clipboard_set(shown)
+		UI.toast(self, "Copied."))
+	var share_text := "Share this with your crew.\nLAN address %s, port %d" % [Net.host_ip, Net.PORT]
+	if host:
+		share_text += "\nOnline: share your playit.gg address."
+	elif online:
+		share_text = "Joined online.\nShare this address with your crew."
+	var share := UI.label(share_text, "typ", 13, Color(UI.INK, 0.65))
 	UI.place(code_p, share, Vector2(168, 156))
 
 	# Players

@@ -1,0 +1,8 @@
+# exported game (big .exe), never committed
+/Build/
+*.exe
+*.pck
+
+# Python cache from the tools scripts
+__pycache__/
+*.pyc

@@ -1,0 +1,304 @@
+{
+ "moves": [
+  {
+   "name": "Bags_A",
+   "dx": -11.7,
+   "dy": 54.0,
+   "rot": 0
+  },
+  {
+   "name": "Bags_A.005",
+   "dx": -5.8,
+   "dy": 10.2,
+   "rot": 0
+  },
+  {
+   "name": "Bags_B.002",
+   "dx": 29.2,
+   "dy": 33.6,
+   "rot": 0
+  },
+  {
+   "name": "Bags_C",
+   "dx": 17.5,
+   "dy": 7.3,
+   "rot": 0
+  },
+  {
+   "name": "Bags_C.002",
+   "dx": -64.2,
+   "dy": 17.5,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_2.002",
+   "dx": -14.6,
+   "dy": -36.5,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_2.003",
+   "dx": -61.3,
+   "dy": -10.2,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_3",
+   "dx": 23.4,
+   "dy": -14.6,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_4",
+   "dx": -134.3,
+   "dy": -71.5,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_4.003",
+   "dx": 0.0,
+   "dy": -7.3,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_4.004",
+   "dx": -40.9,
+   "dy": 21.9,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_6.001",
+   "dx": 55.5,
+   "dy": 10.2,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_7.005",
+   "dx": 55.5,
+   "dy": 36.5,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_8.002",
+   "dx": 20.4,
+   "dy": -30.7,
+   "rot": 0
+  },
+  {
+   "name": "Barrel_9",
+   "dx": -125.6,
+   "dy": 48.2,
+   "rot": 0
+  },
+  {
+   "name": "Barrier_A",
+   "dx": 52.6,
+   "dy": -86.1,
+   "rot": 0
+  },
+  {
+   "name": "Barrier_C.002",
+   "dx": -8.8,
+   "dy": 30.7,
+   "rot": -15
+  },
+  {
+   "name": "Barrier_C.005",
+   "dx": -11.7,
+   "dy": 51.1,
+   "rot": 0
+  },
+  {
+   "name": "Barrier_D.002",
+   "dx": -11.7,
+   "dy": 1.5,
+   "rot": 0
+  },
+  {
+   "name": "Barrier_D.003",
+   "dx": 14.6,
+   "dy": -36.5,
+   "rot": 0
+  },
+  {
+   "name": "Car_Parked_A.001",
+   "dx": 5.8,
+   "dy": -51.1,
+   "rot": 0
+  },
+  {
+   "name": "Car_Parked_B",
+   "dx": 14.6,
+   "dy": -30.7,
+   "rot": 0
+  },
+  {
+   "name": "Car_Wreck_A.002",
+   "dx": -64.2,
+   "dy": 122.6,
+   "rot": 75
+  },
+  {
+   "name": "Car_Wreck_B.002",
+   "dx": -55.5,
+   "dy": -68.6,
+   "rot": 0
+  },
+  {
+   "name": "Car_Wreck_C",
+   "dx": 11.7,
+   "dy": -59.9,
+   "rot": 0
+  },
+  {
+   "name": "Car_Wreck_C.001",
+   "dx": -0.2,
+   "dy": 0.0,
+   "rot": 0
+  },
+  {
+   "name": "Car_Wreck_C.005",
+   "dx": 5.8,
+   "dy": -58.4,
+   "rot": 0
+  },
+  {
+   "name": "Container_B.002",
+   "dx": -8.8,
+   "dy": -17.5,
+   "rot": 15
+  },
+  {
+   "name": "Container_B.003",
+   "dx": -14.6,
+   "dy": 0.0,
+   "rot": 0
+  },
+  {
+   "name": "Container_B.005",
+   "dx": -11.7,
+   "dy": -56.9,
+   "rot": 0
+  },
+  {
+   "name": "Crate_A.004",
+   "dx": -29.2,
+   "dy": -62.8,
+   "rot": 0
+  },
+  {
+   "name": "Crate_B.002",
+   "dx": -17.5,
+   "dy": -33.6,
+   "rot": -45
+  },
+  {
+   "name": "Crate_B.004",
+   "dx": -73.0,
+   "dy": -87.6,
+   "rot": 0
+  },
+  {
+   "name": "Crate_C.004",
+   "dx": -33.8,
+   "dy": -18.1,
+   "rot": 0
+  },
+  {
+   "name": "Crate_D.001",
+   "dx": -20.4,
+   "dy": -56.9,
+   "rot": 0
+  },
+  {
+   "name": "Crate_E.005",
+   "dx": -35.0,
+   "dy": -27.7,
+   "rot": 0
+  },
+  {
+   "name": "Crate_F.002",
+   "dx": 0.0,
+   "dy": 4.4,
+   "rot": 30
+  },
+  {
+   "name": "Crate_F.005",
+   "dx": -43.8,
+   "dy": -46.7,
+   "rot": 0
+  },
+  {
+   "name": "Dumpster_A.002",
+   "dx": -14.6,
+   "dy": -56.9,
+   "rot": 0
+  },
+  {
+   "name": "Dumpster_B.002",
+   "dx": 55.5,
+   "dy": -29.2,
+   "rot": 0
+  },
+  {
+   "name": "Dumpster_B.003",
+   "dx": 29.2,
+   "dy": 21.9,
+   "rot": 0
+  },
+  {
+   "name": "Dumpster_B.005",
+   "dx": 49.6,
+   "dy": -1.5,
+   "rot": 0
+  },
+  {
+   "name": "Shack_A.002",
+   "dx": 14.6,
+   "dy": 77.4,
+   "rot": 0
+  },
+  {
+   "name": "Shack_B.001",
+   "dx": 0.0,
+   "dy": 0.0,
+   "rot": 45
+  },
+  {
+   "name": "Shack_B.002",
+   "dx": 49.6,
+   "dy": -2.9,
+   "rot": 0
+  },
+  {
+   "name": "Shack_B.004",
+   "dx": -23.4,
+   "dy": -112.4,
+   "rot": 0
+  },
+  {
+   "name": "Wall_B",
+   "dx": -43.8,
+   "dy": -16.1,
+   "rot": 0
+  },
+  {
+   "name": "Wall_B.002",
+   "dx": -67.2,
+   "dy": 7.3,
+   "rot": 0
+  },
+  {
+   "name": "Wall_B.006",
+   "dx": -251.1,
+   "dy": -154.8,
+   "rot": 105
+  },
+  {
+   "name": "Wall_C.004",
+   "dx": 204.4,
+   "dy": -19.0,
+   "rot": 0
+  }
+ ]
+}

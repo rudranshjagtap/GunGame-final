@@ -27,6 +27,7 @@ var dmg_mult := 1.0
 var hit_extra := 3.0      # added to the player radius for hits
 var pellet := false
 var can_split := true
+var side_split := false  # one of Splitter's two side bullets: leaves no Cluster/Fire/Gravity area
 var pierce_left := 0
 var hit_ids: Array = []   # players this bullet already went through
 var seeking := false
@@ -73,6 +74,7 @@ func make_child(angle: float) -> Bullet:
 	b.max_range = max_range
 	b.dmg_mult = dmg_mult
 	b.can_split = false
+	b.side_split = true
 	b.bounces_left = bounces_left
 	b.seeking = seeking
 	b.returning = returning
@@ -246,7 +248,7 @@ func _hit_player(victim: int, pos: Vector2) -> void:
 	var mult := dmg_mult
 	if _has(A.LONG_SHOT):
 		mult *= 1.0 + minf(0.4, floorf(travelled / A.LONG_SHOT_STEP) * 0.1)
-	match_node.host_bullet_hit(victim, shooter, mult, mask, pos, group, pellet)
+	match_node.host_bullet_hit(victim, shooter, mult, mask, pos, group, pellet, side_split)
 
 
 ## hit: true when it died in a player (the host already ran the hit effects).
@@ -254,7 +256,7 @@ func _die(hit: bool, effects := true) -> void:
 	dead = true
 	_fade = 0.08
 	if effects and not hit and deals_damage:
-		match_node.host_bullet_end(shooter, mask, head(), group, pellet, travelled)
+		match_node.host_bullet_end(shooter, mask, head(), group, pellet, travelled, side_split)
 
 
 ## Where the segment a->b leaves the arena, as a fraction (t) and the wall normal.

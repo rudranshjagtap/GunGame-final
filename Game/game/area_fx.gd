@@ -1,7 +1,7 @@
 # AreaFx: what an ability leaves behind. "boom" (Cluster Shot), "fire"
 # (Incendiary), "vortex" (Gravity Well), "zap" (Shock Chain).
-# Every PC draws it. The host deals fire damage. Each PC pulls its own
-# player into vortexes, since players move themselves.
+# Every PC draws it. The host deals fire damage. Each PC pulls and slows its own
+# player in vortexes (see Player.well_drag), since players move themselves.
 class_name AreaFx
 extends Node2D
 
@@ -59,13 +59,6 @@ func _physics_process(delta: float) -> void:
 				var p: Player = match_node.players[id]
 				if id != owner_id and p.alive and p.position.distance_to(position) <= radius + Tuning.RADIUS:
 					match_node.host_damage(id, owner_id, Abilities.FIRE_DAMAGE, true)
-	if kind == "vortex":
-		var me: Player = match_node.me
-		if me and me.alive and me.peer_id != owner_id:
-			var d := position - me.position
-			var dist := d.length()
-			if dist < radius and dist > 4.0:
-				me.pull += d / dist * Abilities.VORTEX_PULL * (1.0 - dist / radius * 0.6)
 	queue_redraw()
 
 
