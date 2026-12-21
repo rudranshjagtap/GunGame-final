@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GunGame portfolio</title>
+<meta name="claude:search" content="A game development portfolio page for GunGame, a top-down 2.5D multiplayer shooter made in Godot. It shows in-game screenshots of ability combos, AI bots, networking, the Blender art pipeline and the menus, each with a short write-up of how it was built. Dark asphalt look with orange accents, like a game studio press kit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141110;--bg2:#1d1916;--card:#241f1b;--ink:#efe7d6;--dim:#b3a895;--line:#3a322b;--hot:#e2572b;--cream:#ece3d0;--cink:#1b1714}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Barlow,system-ui,sans-serif;overflow-x:clip}
+img{max-width:100%;display:block}
+a{color:inherit}
+h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;letter-spacing:.01em}
+h1{font-size:clamp(52px,9vw,112px)}
+h2{font-size:clamp(34px,4.6vw,52px);margin-bottom:14px}
+h3{font-size:24px;margin-bottom:8px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+nav{position:sticky;top:0;z-index:5;background:rgba(20,17,16,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px max(5vw,16px)}
+nav .wrap{display:flex;gap:18px;align-items:center;overflow-x:auto}
+nav b{font:24px Anton,sans-serif;color:var(--hot);margin-right:auto;flex:none}
+nav a{font:600 17px 'Barlow Condensed',sans-serif;text-decoration:none;color:var(--dim);flex:none;padding:10px 2px}
+nav a:hover,nav a:focus-visible{color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:center}
+.hero .sub{font:600 22px/1.3 'Barlow Condensed',sans-serif;color:var(--hot);margin:12px 0 16px}
+.hero img{border-radius:6px;box-shadow:0 30px 60px rgba(0,0,0,.55);cursor:zoom-in}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.tags span{font:600 15px 'Barlow Condensed',sans-serif;border:1px solid var(--line);padding:4px 10px;border-radius:99px;color:var(--dim)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line);margin-top:clamp(28px,4vw,48px)}
+.figs div{background:var(--bg);padding:18px 16px}
+.figs b{display:block;font:44px/1 Anton,sans-serif;color:var(--ink)}
+.figs b em{font-style:normal;color:var(--hot)}
+.figs span{font:500 16px/1.3 'Barlow Condensed',sans-serif;color:var(--dim)}
+.alt{background:var(--bg2)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:22px;margin-top:22px}
+figure{margin:0}
+figure img{border-radius:4px;cursor:zoom-in;aspect-ratio:16/10;object-fit:cover;width:100%;border:1px solid var(--line)}
+figcaption{padding-top:10px;color:var(--dim);font-size:15.5px}
+figcaption b{display:block;color:var(--ink);font:600 20px/1.2 'Barlow Condensed',sans-serif;margin-bottom:2px}
+.row{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(20px,3vw,40px);align-items:center;padding-block:28px;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row.flip{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.row.flip .pics{order:2}
+.pics{display:grid;gap:10px}
+.pics.two{grid-template-columns:1fr 1fr}
+.pics img{border-radius:4px;cursor:zoom-in;border:1px solid var(--line)}
+.how{font:500 15.5px/1.5 Barlow,sans-serif;color:var(--dim);border-left:3px solid var(--hot);padding-left:12px;margin-top:10px}
+.how b{color:var(--ink)}
+code{font:14.5px ui-monospace,Consolas,monospace;background:#2c2621;padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.cast{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:18px}
+.cast figure{background:#2a241f;border-radius:4px;overflow:hidden}
+.cast img{aspect-ratio:8/9;object-fit:cover;border:0;border-radius:0}
+.cast figcaption{padding:6px 8px;font:600 16px 'Barlow Condensed',sans-serif;color:var(--ink)}
+.sheet{margin-top:20px;border-radius:4px;border:1px solid var(--line);background:#181412}
+.steps{list-style:none;padding:0;margin:20px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.steps li{background:var(--card);border-radius:4px;padding:14px}
+.steps b{display:block;font:600 19px/1.2 'Barlow Condensed',sans-serif;color:var(--hot);margin-bottom:4px}
+.steps span{font-size:15px;color:var(--dim)}
+.ui{background:var(--cream);color:var(--cink)}
+.ui figcaption{color:#5c5247}
+.ui figcaption b{color:var(--cink)}
+.ui figure img{border-color:#cfc4ae}
+.ui p{color:#3c342c}
+footer{padding:36px max(5vw,16px);border-top:1px solid var(--line);color:var(--dim);font-size:15px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:94vh}
+dialog::backdrop{background:rgba(8,6,5,.9)}
+dialog img{max-height:86vh;width:auto;border-radius:4px}
+dialog p{color:var(--ink);text-align:center;margin:10px auto 0;font:600 18px 'Barlow Condensed',sans-serif}
+@media(max-width:860px){.hero,.row,.row.flip{grid-template-columns:minmax(0,1fr)}.row.flip .pics{order:0}.cast{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav><div class="wrap"><b>GunGame</b><a href="#combat">Combat</a><a href="#systems">Systems</a><a href="#art">Art pipeline</a><a href="#ui">Interface</a></div></nav>
+
+<header class="band"><div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>GunGame</h1>
+      <p class="sub">A 2 to 8 player top-down shooter in Godot 4.7, built by Rudra</p>
+      <p>Free-for-all matches in a night-time alley. Grab power-up coins, stack two abilities into one weapon, and fight friends over LAN or the internet, or practise against AI bots that strafe, dodge and lead their shots.</p>
+      <p>Everything on this page was captured from the running game.</p>
+      <div class="tags"><span>Godot 4.7</span><span>GDScript</span><span>Multiplayer RPC</span><span>Game AI</span><span>Blender</span><span>Python tooling</span></div>
+    </div>
+    <img src="img/hero.jpg" alt="Gravity Well and Cluster Shot combo: purple vortexes pulling players while cluster bomblets burn on the ground" data-c="Gravity Well + Cluster Shot: vortexes pull enemies in while bomblets carpet the ground">
+  </div>
+  <div class="figs">
+    <div><b>15</b><span>abilities, any two combine</span></div>
+    <div><b>8</b><span>characters modelled in Blender</span></div>
+    <div><b>16<em>×</em>9</b><span>aim directions × frames per character</span></div>
+    <div><b>2<em>–</em>8</b><span>players, LAN or online</span></div>
+    <div><b>3</b><span>AI bot difficulty levels</span></div>
+    <div><b>5.8k</b><span>lines of GDScript</span></div>
+  </div>
+</div></header>
+
+<section class="band alt" id="combat"><div class="wrap">
+  <h2>Abilities that stack</h2>
+  <p>Coins drop in waves around the arena. Each one changes how your bullets behave for 20 seconds, and you can hold two at once. The held abilities travel with every shot as a bitmask, so every PC in the match simulates exactly the same bullet without sending its path over the network.</p>
+  <div class="grid" id="abil"></div>
+</div></section>
+
+<section class="band" id="systems"><div class="wrap">
+  <h2>Systems under the hood</h2>
+  <div id="rows"></div>
+</div></section>
+
+<section class="band alt" id="art"><div class="wrap">
+  <h2>From Blender to the game</h2>
+  <p>The cast is my friends, modelled in Blender while I was learning it. The map, the props and every character frame are rendered from the same 55 degree camera the game uses, then cut into sprites by Python scripts, so the art and the hitboxes always come from one source file.</p>
+  <div class="cast" id="cast"></div>
+  <img class="sheet" src="img/sheet_dirs.jpg" alt="One character rendered in 16 aim directions" data-c="One character's idle pose in all 16 aim directions; each direction also has 8 walk frames">
+  <ul class="steps" id="steps"></ul>
+</div></section>
+
+<section class="band ui" id="ui"><div class="wrap">
+  <h2>Interface</h2>
+  <p>A bold, poster-style UI with its own type system: Anton for headlines, Barlow Condensed for labels, a typewriter face for flavour text.</p>
+  <div class="grid" id="uis"></div>
+</div></section>
+
+<footer><div class="wrap"><span>GunGame by Rudra · Godot 4.7, GDScript, Blender, Python</span><span>Screenshots captured from a playtest build, December 2026</span></div></footer>
+
+<dialog id="lb"><img id="lbi" alt=""><p id="lbc"></p></dialog>
+
+<script>
+{
+const abil=[
+ ['shotgun_fire','Shotgun Burst + Incendiary','Five pellets per shot, each one leaving a patch of fire where it lands.'],
+ ['ricochet_phantom','Ricochet + Phantom Rounds','Bullets pass through walls and bounce off them, so cover stops being safe.'],
+ ['seeker','Seeker + Twin Barrel','Two parallel bullets that curve toward the nearest target in range.'],
+ ['big_bore','Big Bore + Piercing','Heavy rounds that punch through one player into the next.'],
+ ['shock','Shock Chain + Splitter','Hits arc lightning to nearby players while side bullets fan out.'],
+ ['pickups','Power-up waves','Coins spawn at fixed spots every 20 seconds, pulling players into the open.']
+];
+const rows=[
+ {p:['play'],t:'AI bots for the training arena',d:'Offline practice against 1 to 7 bots. A bot drives its player through the same code path as a human, so it obeys the same speed, ammo and reload rules. Difficulty is one data table: reaction time, aim wobble, turn speed, burst length, sight range, strafing, leading shots, dodging and when to go for heals or pickups.',h:'<b>How:</b> grid path-finding on 32 px cells, line-of-sight checks for spotting, and a per-level tuning table in <code>bot.gd</code>.'},
+ {p:['lights_on','lights_off'],t:'Destructible lighting',d:'Parked cars light the alley with real headlight cones. Shoot a car enough and its lights die and it swaps to a wrecked model, changing how dark that corner of the map is for the rest of the match.',h:'<b>How:</b> headlight positions are exported from the Blender scene; the host counts hits and broadcasts the switch to every player.'},
+ {p:['xray'],t:'2.5D view with see-through cover',d:'The game logic is flat 2D, but the picture is tilted 55 degrees so containers and cars have real height. When a player walks behind a tall prop, an outline ring shows where they are so you never lose your character.',h:'<b>How:</b> one camera module converts between flat game space and the tilted picture; props are separate sprites sorted by depth.'},
+ {p:['heal_pack','heal_taken'],t:'Hit zones, heal packs and spawn shield',d:'Head, body and limb shots deal different damage against a capsule hitbox that matches the 2.5D model. A heal pack drops where a player dies, and respawned players get a short invincibility shield.',h:'<b>How:</b> the host owns health and damage; each player moves their own character locally and streams its position, and other players are smoothed between updates.'},
+ {p:['board'],t:'Online multiplayer',d:'One player hosts and gets a 6-letter lobby code for the same Wi-Fi, or friends join over the internet through a playit.gg tunnel. The host is authoritative for damage, kills, pickups and the match clock; everyone else sends their position, aim and shots.',h:'<b>How:</b> Godot high-level multiplayer with ENet, 25 RPCs across the match and lobby code, and a network layer kept in one file so it can be swapped for Steam later.'},
+ {p:['lowhp'],t:'Game feel',d:'Screen shake on hits, a red vignette at low health, blood that stays on the ground for the round, a two-charge dash, and arena edges that wrap around at a small health cost. All sounds and the music are synthesised by script, so there are no licensing issues.',h:'<b>How:</b> every gameplay number lives in one tuning file, which made balancing in playtests quick.'}
+];
+const cast=['arya','vinay','anagh','abhyudeet','tan','smit','aryan','rudransh'];
+const steps=[
+ ['Model','Characters and the Alley Arena in Blender'],
+ ['Extract','hulls.py and walls.py turn every obstacle into collision shapes'],
+ ['Simplify','blocky.py makes each hitbox a box, so ricochets are predictable'],
+ ['Render','tilt_map.py and tilt_chars.py render from the game camera'],
+ ['Cut','tilt_cut.py and tilt_sheet.py slice sprites and write map data'],
+ ['Edit','A browser layout editor moves props, then the pipeline reruns']
+];
+const uis=[
+ ['menu','Main menu','Every player is for themselves.'],
+ ['select2','Character select','Each fighter has a colour that follows them into the match.'],
+ ['training','Training setup','Difficulty, number of bots and match length.'],
+ ['pause','In-match menu','The match keeps running while it is open, like a real online game.'],
+ ['profile','Player profile','Your own name shows over your head, in the kill feed and on the board.'],
+ ['results','Results screen','Placement, kills, damage, accuracy and best streak.']
+];
+const fig=(f,t,d)=>`<figure><img src="img/${f}.jpg" alt="${t}" loading="lazy" data-c="${t}"><figcaption><b>${t}</b>${d}</figcaption></figure>`;
+document.getElementById('abil').innerHTML=abil.map(a=>fig(...a)).join('');
+document.getElementById('uis').innerHTML=uis.map(a=>fig(...a)).join('');
+document.getElementById('rows').innerHTML=rows.map((r,i)=>`<div class="row${i%2?' flip':''}"><div class="pics${r.p.length>1?' two':''}">${r.p.map(p=>`<img src="img/${p}.jpg" alt="${r.t}" loading="lazy" data-c="${r.t}">`).join('')}</div><div><h3>${r.t}</h3><p>${r.d}</p><p class="how">${r.h}</p></div></div>`).join('');
+document.getElementById('cast').innerHTML=cast.map(c=>`<figure><img src="img/c_${c}.jpg" alt="${c}" loading="lazy" data-c="${c[0].toUpperCase()+c.slice(1)}"><figcaption>${c[0].toUpperCase()+c.slice(1)}</figcaption></figure>`).join('');
+document.getElementById('steps').innerHTML=steps.map(s=>`<li><b>${s[0]}</b><span>${s[1]}</span></li>`).join('');
+const lb=document.getElementById('lb'),li=document.getElementById('lbi'),lc=document.getElementById('lbc');
+document.addEventListener('click',e=>{
+  const im=e.target.closest('img[data-c]');
+  if(im&&!lb.open){li.src=im.src;li.alt=im.alt;lc.textContent=im.dataset.c;lb.showModal();return}
+  if(lb.open&&(e.target===lb||e.target===li))lb.close();
+});
+}
+</script>
+</body>
+</html>
